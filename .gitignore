@@ -1,0 +1,33 @@
+# Rust build output
+/target/
+**/*.rs.bk
+Cargo.lock.bak
+
+# Local vault / secret stores
+*.vault
+*.vault.bak
+vault.db
+*.db
+*.db-journal
+*.key
+*.pem
+
+# Environment and local config
+.env
+.env.*
+!.env.example
+
+# IDE / editor
+.idea/
+.vscode/
+*.iml
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
