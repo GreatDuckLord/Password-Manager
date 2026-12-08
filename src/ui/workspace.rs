@@ -174,30 +174,38 @@ fn nav_item(ui: &mut egui::Ui, selected: bool, label: &str, count: Option<usize>
 }
 
 fn list_pane(ui: &mut egui::Ui, session: &mut Session, _action: &mut Action) {
+    let mut new_clicked = false;
+    // Allocate the New control first (right-to-left) so the search field cannot overlap it
+    // and swallow clicks.
     ui.horizontal(|ui| {
-        ui.add(
-            egui::TextEdit::singleline(&mut session.filter)
-                .hint_text("Search vault")
-                .desired_width(ui.available_width() - 44.0)
-                .margin(egui::Margin::symmetric(10, 8)),
-        );
-        if ui
-            .add_sized(
-                [36.0, 32.0],
-                egui::Button::new(RichText::new("+").strong().size(18.0))
-                    .fill(theme::ACCENT_DEEP)
-                    .corner_radius(18),
-            )
-            .on_hover_text("New login")
-            .clicked()
-        {
-            session.selected = None;
-            session.draft = EntryDraft::blank();
-            session.editing = true;
-            session.confirm_delete = false;
-            session.show_password = false;
-        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if ui
+                .add_sized(
+                    [36.0, 32.0],
+                    egui::Button::new(RichText::new("+").strong().size(18.0))
+                        .fill(theme::ACCENT_DEEP)
+                        .corner_radius(18),
+                )
+                .on_hover_text("New login")
+                .clicked()
+            {
+                new_clicked = true;
+            }
+            ui.add(
+                egui::TextEdit::singleline(&mut session.filter)
+                    .hint_text("Search vault")
+                    .desired_width(ui.available_width())
+                    .margin(egui::Margin::symmetric(10, 8)),
+            );
+        });
     });
+    if new_clicked {
+        session.selected = None;
+        session.draft = EntryDraft::blank();
+        session.editing = true;
+        session.confirm_delete = false;
+        session.show_password = false;
+    }
     ui.add_space(8.0);
 
     let now = unix_now();
@@ -239,10 +247,11 @@ fn list_pane(ui: &mut egui::Ui, session: &mut Session, _action: &mut Action) {
             }
             for (id, title, username) in rows {
                 let selected = session.selected == Some(id);
-                if item_row(ui, &title, &username, selected) {
-                    if let Some(entry) = session.open.vault.get(id) {
+                if !new_clicked && item_row(ui, id, &title, &username, selected) {
+                    let draft = session.open.vault.get(id).map(EntryDraft::from_entry);
+                    if let Some(draft) = draft {
                         session.selected = Some(id);
-                        session.draft = EntryDraft::from_entry(entry);
+                        session.draft = draft;
                         session.editing = false;
                         session.confirm_delete = false;
                         session.show_password = false;
@@ -252,42 +261,65 @@ fn list_pane(ui: &mut egui::Ui, session: &mut Session, _action: &mut Action) {
         });
 }
 
-fn item_row(ui: &mut egui::Ui, title: &str, username: &str, selected: bool) -> bool {
-    let fill = if selected {
-        theme::ROW_SELECTED
-    } else {
-        Color32::TRANSPARENT
-    };
-    let frame = egui::Frame::new()
-        .fill(fill)
-        .corner_radius(10)
-        .inner_margin(egui::Margin::symmetric(8, 8));
-    let inner = frame.show(ui, |ui| {
-        ui.horizontal(|ui| {
-            avatar(ui, title);
-            ui.add_space(8.0);
-            ui.vertical(|ui| {
-                let label = if title.trim().is_empty() {
-                    "(untitled)"
-                } else {
-                    title
-                };
-                ui.label(RichText::new(label).strong().color(theme::TEXT));
-                let sub = if username.trim().is_empty() {
-                    "No username"
-                } else {
-                    username
-                };
-                ui.label(theme::muted(sub));
-            });
-        });
-    });
-    let response = inner.response.interact(Sense::click());
-    if response.hovered() && !selected {
-        ui.painter()
-            .rect_filled(response.rect, 10.0, theme::ROW_HOVER);
-    }
-    response.clicked()
+fn item_row(ui: &mut egui::Ui, id: Uuid, title: &str, username: &str, selected: bool) -> bool {
+    ui.push_id(id, |ui| {
+        let size = egui::vec2(ui.available_width(), 52.0);
+        let (rect, response) = ui.allocate_exact_size(size, Sense::click());
+        let fill = if selected {
+            theme::ROW_SELECTED
+        } else if response.hovered() {
+            theme::ROW_HOVER
+        } else {
+            Color32::TRANSPARENT
+        };
+        let painter = ui.painter_at(rect);
+        painter.rect_filled(rect, 10.0, fill);
+
+        let avatar_center = egui::pos2(rect.left() + 25.0, rect.center().y);
+        painter.circle_filled(avatar_center, 17.0, theme::avatar_color(title));
+        let ch = title
+            .chars()
+            .next()
+            .unwrap_or('?')
+            .to_uppercase()
+            .to_string();
+        painter.text(
+            avatar_center,
+            Align2::CENTER_CENTER,
+            ch,
+            FontId::proportional(14.0),
+            Color32::WHITE,
+        );
+
+        let label = if title.trim().is_empty() {
+            "(untitled)"
+        } else {
+            title
+        };
+        let sub = if username.trim().is_empty() {
+            "No username"
+        } else {
+            username
+        };
+        let text_x = rect.left() + 50.0;
+        painter.text(
+            egui::pos2(text_x, rect.center().y - 8.0),
+            Align2::LEFT_CENTER,
+            label,
+            FontId::proportional(14.0),
+            theme::TEXT,
+        );
+        painter.text(
+            egui::pos2(text_x, rect.center().y + 10.0),
+            Align2::LEFT_CENTER,
+            sub,
+            FontId::proportional(12.0),
+            theme::MUTED,
+        );
+
+        response.clicked()
+    })
+    .inner
 }
 
 fn avatar(ui: &mut egui::Ui, title: &str) {
@@ -318,7 +350,8 @@ fn detail_pane(ui: &mut egui::Ui, session: &mut Session, status: &StatusLine, ac
 
     let has_draft = session.selected.is_some() || session.editing;
     if !has_draft {
-        ui.centered_and_justified(|ui| {
+        ui.add_space(72.0);
+        ui.vertical_centered(|ui| {
             ui.label(theme::muted("Select a login or press + to create one"));
         });
         return;
