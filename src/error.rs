@@ -36,6 +36,9 @@ pub enum Error {
 
     #[error("clipboard error: {0}")]
     Clipboard(String),
+
+    #[error("import/export failed: {0}")]
+    Transfer(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
