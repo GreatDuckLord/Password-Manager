@@ -1,6 +1,6 @@
 [package]
 name = "password_manager"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "A local Windows desktop password manager"
 license = "MIT"
@@ -11,7 +11,7 @@ name = "password_manager"
 path = "src/lib.rs"
 
 [[bin]]
-name = "password_manager"
+name = "RustPass"
 path = "src/main.rs"
 
 [dependencies]

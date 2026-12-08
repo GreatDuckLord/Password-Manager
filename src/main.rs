@@ -7,12 +7,12 @@ fn main() -> eframe::Result<()> {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1180.0, 720.0])
             .with_min_inner_size([900.0, 560.0])
-            .with_title("Password Manager"),
+            .with_title("RustPass"),
         ..Default::default()
     };
 
     eframe::run_native(
-        "Password Manager",
+        "RustPass",
         options,
         Box::new(|cc| {
             ui::theme::apply(&cc.egui_ctx);
